@@ -1,0 +1,258 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <title>Contador</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      max-width: 600px;
+      margin: 20px auto;
+      padding: 15px;
+      background: #fff;
+    }
+    input, button {
+      padding: 10px;
+      margin: 6px 0;
+      width: 100%;
+      box-sizing: border-box;
+    }
+    ul {
+      list-style: none;
+      padding: 0;
+    }
+    li {
+      background: #f9f9f9;
+      padding: 10px;
+      margin: 6px 0;
+      border-radius: 5px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .eliminar {
+      background: #ff4d4d;
+      color: white;
+      border: none;
+      padding: 5px 10px;
+      border-radius: 4px;
+      cursor: pointer;
+    }
+    .eliminar:hover { background: #e60000; }
+
+    /* Calendario */
+    .calendario {
+      margin-top: 30px;
+    }
+    .mes {
+      margin-bottom: 25px;
+    }
+    .mes h3 {
+      margin-bottom: 8px;
+      color: #333;
+    }
+    .dias-semana {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      font-weight: bold;
+      text-align: center;
+      margin-bottom: 4px;
+    }
+    .semana {
+      display: grid;
+      grid-template-columns: repeat(7, 1fr);
+      gap: 2px;
+      margin-bottom: 4px;
+    }
+    .dia {
+      height: 30px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      background: #f0f0f0;
+      border-radius: 4px;
+      font-size: 14px;
+    }
+    .dia.vacio {
+      background: transparent;
+      color: #ddd;
+    }
+    .dia.activo {
+      background: #ffebee;
+      color: #c62828;
+      font-weight: bold;
+    }
+    .dia.activo::after {
+      content: "❤";
+      margin-left: 2px;
+    }
+    h1, h2, h3 {
+      text-align: center;
+    }
+  </style>
+</head>
+<body>
+  <h1>Contador</h1>
+
+  <input type="date" id="fecha">
+  <input type="text" id="lugar" placeholder="Lugar (ej. casa, hotel...)">
+  <button onclick="agregar()">Registrar</button>
+
+  <h2>Total este año: <span id="total">0</span></h2>
+
+  <h3>Historial:</h3>
+  <ul id="lista"></ul>
+
+  <div class="calendario" id="calendario"></div>
+
+  <script>
+    const añoActual = 2026; // Fijamos el año a 2026
+    let registros = JSON.parse(localStorage.getItem('relaciones_' + añoActual)) || [];
+
+    // Inicializar fecha de hoy (pero permitir cualquier día de 2026)
+    const hoy = new Date();
+    const hoyStr = (hoy.getFullYear() === añoActual) 
+      ? hoy.toISOString().split('T')[0] 
+      : `${añoActual}-01-01`;
+    document.getElementById('fecha').value = hoyStr;
+
+    function agregar() {
+      const fechaInput = document.getElementById('fecha').value;
+      const lugar = document.getElementById('lugar').value.trim();
+
+      if (!fechaInput) { alert("Selecciona una fecha."); return; }
+      if (!lugar) { alert("Escribe un lugar."); return; }
+
+      const añoFecha = new Date(fechaInput).getFullYear();
+      if (añoFecha !== añoActual) {
+        alert(`Solo se permiten fechas de ${añoActual}.`);
+        return;
+      }
+
+      registros.push({ fecha: fechaInput, lugar: lugar });
+      guardarYActualizar();
+      document.getElementById('lugar').value = '';
+    }
+
+    function borrar(index) {
+      if (confirm("¿Eliminar este registro?")) {
+        registros.splice(index, 1);
+        guardarYActualizar();
+      }
+    }
+
+    function guardarYActualizar() {
+      localStorage.setItem('relaciones_' + añoActual, JSON.stringify(registros));
+      actualizarVista();
+      dibujarCalendario();
+    }
+
+    function formatearFecha(fechaISO) {
+      const [año, mes, dia] = fechaISO.split('-');
+      return `${dia}/${mes}/${año}`;
+    }
+
+    function actualizarVista() {
+      document.getElementById('total').textContent = registros.length;
+      const lista = document.getElementById('lista');
+      lista.innerHTML = '';
+
+      [...registros]
+        .sort((a, b) => new Date(b.fecha) - new Date(a.fecha))
+        .forEach((item, idx) => {
+          const originalIndex = registros.indexOf(item);
+          const li = document.createElement('li');
+          li.innerHTML = `
+            <span>${formatearFecha(item.fecha)} – ${item.lugar}</span>
+            <button class="eliminar" onclick="borrar(${originalIndex})">🗑️</button>
+          `;
+          lista.appendChild(li);
+        });
+    }
+
+    // --- CALENDARIO ---
+    function dibujarCalendario() {
+      const contenedor = document.getElementById('calendario');
+      contenedor.innerHTML = '';
+
+      // Extraer fechas únicas en formato YYYY-MM-DD
+      const diasConRegistro = new Set(registros.map(r => r.fecha));
+
+      const nombresMeses = [
+        "Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+        "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre"
+      ];
+      const diasSemana = ["Dom", "Lun", "Mar", "Mié", "Jue", "Vie", "Sáb"];
+
+      for (let mes = 0; mes < 12; mes++) {
+        const primerDia = new Date(añoActual, mes, 1);
+        const ultimoDia = new Date(añoActual, mes + 1, 0);
+        const diasEnMes = ultimoDia.getDate();
+        const diaInicio = primerDia.getDay(); // 0 = domingo
+
+        const mesDiv = document.createElement('div');
+        mesDiv.className = 'mes';
+        mesDiv.innerHTML = `<h3>${nombresMeses[mes]} ${añoActual}</h3>`;
+
+        // Encabezado días de la semana
+        const encabezado = document.createElement('div');
+        encabezado.className = 'dias-semana';
+        diasSemana.forEach(d => {
+          const span = document.createElement('span');
+          span.textContent = d;
+          encabezado.appendChild(span);
+        });
+        mesDiv.appendChild(encabezado);
+
+        // Días
+        let semana = document.createElement('div');
+        semana.className = 'semana';
+
+        // Días vacíos al inicio
+        for (let i = 0; i < diaInicio; i++) {
+          const diaVacio = document.createElement('div');
+          diaVacio.className = 'dia vacio';
+          semana.appendChild(diaVacio);
+        }
+
+        // Días del mes
+        for (let dia = 1; dia <= diasEnMes; dia++) {
+          if ((dia + diaInicio - 1) % 7 === 0 && dia > 1) {
+            mesDiv.appendChild(semana);
+            semana = document.createElement('div');
+            semana.className = 'semana';
+          }
+
+          const fechaStr = `${añoActual}-${String(mes + 1).padStart(2, '0')}-${String(dia).padStart(2, '0')}`;
+          const diaDiv = document.createElement('div');
+          diaDiv.className = 'dia';
+          diaDiv.textContent = dia;
+
+          if (diasConRegistro.has(fechaStr)) {
+            diaDiv.classList.add('activo');
+          }
+
+          semana.appendChild(diaDiv);
+        }
+
+        // Rellenar huecos al final
+        const celdasUsadas = (diaInicio + diasEnMes) % 7;
+        if (celdasUsadas !== 0) {
+          for (let i = celdasUsadas; i < 7; i++) {
+            const diaVacio = document.createElement('div');
+            diaVacio.className = 'dia vacio';
+            semana.appendChild(diaVacio);
+          }
+        }
+
+        mesDiv.appendChild(semana);
+        contenedor.appendChild(mesDiv);
+      }
+    }
+
+    // Iniciar
+    actualizarVista();
+    dibujarCalendario();
+  </script>
+</body>
+</html>
